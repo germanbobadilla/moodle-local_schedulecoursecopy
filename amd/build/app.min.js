@@ -31,18 +31,69 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
     var FIELDS = ['templateshortname', 'fullname', 'shortname', 'scheduledate', 'startdate', 'enddate'];
     var DATES = ['scheduledate', 'startdate', 'enddate'];
 
+    var ISO_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+    var SLASHED_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/;
+
     /**
-     * Turn DD/MM/YYYY into YYYY-MM-DD; anything else is trimmed and returned as is.
+     * Which order the slashed dates in a list are in. A first part above 12 means day first,
+     * a second part above 12 means month first; when nothing settles it, use the fallback.
+     *
+     * @param {string[]} values
+     * @param {string} fallback 'dmy' or 'mdy'.
+     * @returns {string} 'dmy' or 'mdy'.
+     */
+    var detectDateOrder = function(values, fallback) {
+        var dmy = false;
+        var mdy = false;
+        values.forEach(function(value) {
+            var m = String(value).trim().match(SLASHED_DATE);
+            if (!m) {
+                return;
+            }
+            var a = parseInt(m[1], 10);
+            var b = parseInt(m[2], 10);
+            dmy = dmy || (a > 12 && b <= 12);
+            mdy = mdy || (b > 12 && a <= 12);
+        });
+        if (dmy !== mdy) {
+            return dmy ? 'dmy' : 'mdy';
+        }
+        return fallback;
+    };
+
+    /**
+     * Turn YYYY-MM-DD, or a slashed date in the given order, into YYYY-MM-DD. Two digit years
+     * are 20xx.
      *
      * @param {string} value
-     * @returns {string}
+     * @param {string} order 'dmy' or 'mdy'.
+     * @returns {string|null} The date, '' for a blank value, or null when it is not a real date.
      */
-    var toIso = function(value) {
-        var m = String(value).trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
-        if (!m) {
-            return String(value).trim();
+    var toIso = function(value, order) {
+        var text = String(value).trim();
+        var y;
+        var mo;
+        var d;
+        var m;
+        if (text === '') {
+            return '';
         }
-        return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+        if ((m = text.match(ISO_DATE))) {
+            y = parseInt(m[1], 10);
+            mo = parseInt(m[2], 10);
+            d = parseInt(m[3], 10);
+        } else if ((m = text.match(SLASHED_DATE))) {
+            y = parseInt(m[3], 10) + (m[3].length === 2 ? 2000 : 0);
+            mo = parseInt(order === 'mdy' ? m[1] : m[2], 10);
+            d = parseInt(order === 'mdy' ? m[2] : m[1], 10);
+        } else {
+            return null;
+        }
+        var date = new Date(Date.UTC(y, mo - 1, d));
+        if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) {
+            return null;
+        }
+        return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
     };
 
     /**
@@ -172,7 +223,10 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
         var keys = ['bulksummaryempty', 'bulksummaryerrors', 'bulksummaryerrors1', 'bulksummaryready', 'bulksummaryready1',
             'schedulecopies', 'schedulecopy1', 'schedulecopiesn',
             'errorfullnamerequired', 'errorshortnamerequired', 'errorshortnameduplicate', 'errortemplaterequired',
-            'errorcopydaterequired', 'bulkpasted', 'bulkcsvimported', 'bulkcsverror'];
+            'errorcopydaterequired', 'errorbaddate', 'bulkpasted', 'bulkcsvimported', 'bulkcsverror', 'bulkcsvignored',
+            'bulkdateorderdetected'];
+        var dateOrder = panel.querySelector('[data-scc-dateorder]');
+        var STORE_KEY = 'local_schedulecoursecopy_dateorder';
 
         var defaultInput = function(field) {
             return panel.querySelector('[data-scc-default="' + field + '"]');
@@ -191,6 +245,10 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
                 cell(row, 'templateshortname').placeholder = tpl || '';
                 DATES.forEach(function(field) {
                     var input = cell(row, field);
+                    // A date that could not be read stays empty and in error, not defaulted.
+                    if (input.dataset.badDate) {
+                        return;
+                    }
                     if (input.value === '' || input.dataset.inherited === '1') {
                         input.value = defaultInput(field).value;
                         input.dataset.inherited = '1';
@@ -256,6 +314,9 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
                 }
                 var short = cell(row, 'shortname').value.trim();
                 var error = null;
+                var badDate = DATES.filter(function(f) {
+                    return cell(row, f).dataset.badDate;
+                })[0];
                 if (!cell(row, 'fullname').value.trim()) {
                     error = ['fullname', strings.errorfullnamerequired];
                 } else if (!short) {
@@ -264,6 +325,8 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
                     error = ['shortname', strings.errorshortnameduplicate];
                 } else if (!cell(row, 'templateshortname').value.trim() && !defaultInput('templateshortname').value.trim()) {
                     error = ['templateshortname', strings.errortemplaterequired];
+                } else if (badDate) {
+                    error = [badDate, strings.errorbaddate.replace('{value}', cell(row, badDate).dataset.badDate)];
                 } else if (!cell(row, 'scheduledate').value) {
                     error = ['scheduledate', strings.errorcopydaterequired];
                 }
@@ -292,8 +355,34 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
             }
         };
 
-        // Fill rows from parsed records, starting at a given row and column.
+        var preferredOrder = function() {
+            return dateOrder && dateOrder.value === 'mdy' ? 'mdy' : 'dmy';
+        };
+
+        var setOrder = function(order) {
+            if (dateOrder) {
+                dateOrder.value = order;
+            }
+            try {
+                window.localStorage.setItem(STORE_KEY, order);
+            } catch (e) {
+                // Storage is only a convenience.
+            }
+        };
+
+        // Fill rows from parsed records, starting at a given row and column. Returns the date
+        // order used, which the dates themselves can override when they settle it.
         var fill = function(records, startRow, startCol) {
+            var dateValues = [];
+            records.forEach(function(values) {
+                values.forEach(function(value, c) {
+                    if (DATES.indexOf(FIELDS[startCol + c]) !== -1) {
+                        dateValues.push(value);
+                    }
+                });
+            });
+            var order = detectDateOrder(dateValues, preferredOrder());
+
             var all = rows();
             while (all.length < startRow + records.length) {
                 addRows(1);
@@ -307,7 +396,17 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
                         return;
                     }
                     var input = cell(row, field);
-                    input.value = DATES.indexOf(field) !== -1 ? toIso(value) : String(value).trim();
+                    if (DATES.indexOf(field) !== -1) {
+                        var iso = toIso(value, order);
+                        input.value = iso || '';
+                        if (iso === null) {
+                            input.dataset.badDate = String(value).trim();
+                        } else {
+                            delete input.dataset.badDate;
+                        }
+                    } else {
+                        input.value = String(value).trim();
+                    }
                     input.dataset.inherited = '';
                     input.classList.remove('is-inherited');
                 });
@@ -315,7 +414,32 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
             });
             applyDefaults();
             validate();
+            return order;
         };
+
+        // Tell the user when the dates switched the date order away from their choice.
+        var noteOrder = function(order) {
+            if (order === preferredOrder() || !dateOrder) {
+                return;
+            }
+            setOrder(order);
+            var label = dateOrder.options[dateOrder.selectedIndex].textContent;
+            Toast.add(strings.bulkdateorderdetected.replace('{order}', label), {type: 'info'});
+        };
+
+        if (dateOrder) {
+            try {
+                var saved = window.localStorage.getItem(STORE_KEY);
+                if (saved === 'dmy' || saved === 'mdy') {
+                    dateOrder.value = saved;
+                }
+            } catch (e) {
+                // Storage is only a convenience.
+            }
+            dateOrder.addEventListener('change', function() {
+                setOrder(dateOrder.value);
+            });
+        }
 
         // Rows that came back from the server with an error keep it until edited.
         rows().forEach(function(row) {
@@ -327,6 +451,7 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
         panel.addEventListener('input', function(e) {
             var input = e.target;
             if (input.dataset.sccField) {
+                delete input.dataset.badDate;
                 input.dataset.inherited = '';
                 input.classList.remove('is-inherited');
                 delete input.closest('tr').dataset.serverError;
@@ -356,10 +481,23 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
             var lines = text.replace(/\r/g, '').split('\n').filter(function(l) {
                 return l.trim() !== '';
             });
-            fill(lines.map(function(l) {
+            // Copied with the spreadsheet's header row: drop it rather than paste it as a course.
+            var first = lines.length ? lines[0].split('\t').filter(function(v) {
+                return v.trim() !== '';
+            }) : [];
+            if (first.length && first.every(function(v) {
+                return headerIndex(v) !== undefined;
+            })) {
+                lines.shift();
+            }
+            if (!lines.length) {
+                return;
+            }
+            var order = fill(lines.map(function(l) {
                 return l.split('\t');
             }), rows().indexOf(input.closest('tr')), FIELDS.indexOf(input.dataset.sccField));
             Toast.add(strings.bulkpasted.replace('{n}', lines.length));
+            noteOrder(order);
         });
 
         panel.addEventListener('click', function(e) {
@@ -419,7 +557,29 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
         }
 
         // CSV import: parse in the browser, then review in the table.
+
+        // The separator is whichever of comma, semicolon or tab the first line uses most,
+        // outside quotes. Only that one splits fields, so a "; " inside a name is kept.
+        var detectDelimiter = function(text) {
+            var counts = {',': 0, ';': 0, '\t': 0};
+            var quoted = false;
+            for (var i = 0; i < text.length; i++) {
+                var ch = text[i];
+                if (ch === '"') {
+                    quoted = !quoted;
+                } else if (!quoted && (ch === '\n' || ch === '\r')) {
+                    break;
+                } else if (!quoted && counts[ch] !== undefined) {
+                    counts[ch]++;
+                }
+            }
+            return Object.keys(counts).reduce(function(best, d) {
+                return counts[d] > counts[best] ? d : best;
+            }, ',');
+        };
+
         var parseCsv = function(text) {
+            var delimiter = detectDelimiter(text);
             var out = [];
             var row = [];
             var field = '';
@@ -437,7 +597,7 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
                     }
                 } else if (ch === '"') {
                     quoted = true;
-                } else if (ch === ',' || ch === ';') {
+                } else if (ch === delimiter) {
                     row.push(field);
                     field = '';
                 } else if (ch === '\n' || ch === '\r') {
@@ -463,20 +623,45 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
             });
         };
 
+        // Header names, compared without case, spaces or punctuation ("Full name" = "fullname").
+        var HEADERS = {
+            template: 0, templateshortname: 0, templatecourse: 0,
+            fullname: 1, coursename: 1, coursefullname: 1,
+            shortname: 2, courseshortname: 2,
+            copyon: 3, copydate: 3, scheduledate: 3, copy: 3,
+            startdate: 4, start: 4, coursestart: 4,
+            enddate: 5, end: 5, courseend: 5,
+        };
+        var headerIndex = function(name) {
+            var key = String(name).toLowerCase().replace(/[^a-z]/g, '');
+            return HEADERS.hasOwnProperty(key) ? HEADERS[key] : undefined;
+        };
+
+        // Excel saves "CSV" as Windows-1252 and "CSV UTF-8" as UTF-8: try UTF-8 first.
+        var decode = function(buffer) {
+            try {
+                return new TextDecoder('utf-8', {fatal: true}).decode(buffer);
+            } catch (e) {
+                return new TextDecoder('windows-1252').decode(buffer);
+            }
+        };
+
         var importCsv = function(file) {
             var reader = new FileReader();
             reader.onload = function() {
-                var records = parseCsv(String(reader.result).replace(/^﻿/, ''));
-                var names = {template: 0, templateshortname: 0, fullname: 1, shortname: 2, copyon: 3, scheduledate: 3,
-                    startdate: 4, enddate: 5};
+                var records = parseCsv(decode(reader.result).replace(/^﻿/, ''));
                 var order = [0, 1, 2, 3, 4, 5];
+                var ignored = [];
                 if (records.length && records[0].some(function(h) {
-                    return names[h.trim().toLowerCase()] !== undefined;
+                    return headerIndex(h) !== undefined;
                 })) {
-                    var header = records.shift().map(function(h) {
-                        return names[h.trim().toLowerCase()];
+                    order = records.shift().map(function(h) {
+                        var index = headerIndex(h);
+                        if (index === undefined && h.trim() !== '') {
+                            ignored.push(h.trim());
+                        }
+                        return index;
                     });
-                    order = header;
                 }
                 var mapped = records.map(function(r) {
                     var values = ['', '', '', '', '', ''];
@@ -497,13 +682,16 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
                         r.remove();
                     }
                 });
-                var start = rows().length;
-                fill(mapped, start, 0);
+                var used = fill(mapped, rows().length, 0);
                 renumber();
                 setMode('grid');
                 Toast.add(strings.bulkcsvimported.replace('{n}', mapped.length).replace('{file}', file.name));
+                noteOrder(used);
+                if (ignored.length) {
+                    Toast.add(strings.bulkcsvignored.replace('{cols}', ignored.join(', ')), {type: 'warning'});
+                }
             };
-            reader.readAsText(file);
+            reader.readAsArrayBuffer(file);
         };
 
         var fileInput = panel.querySelector('[data-scc-csvfile]');
@@ -552,6 +740,7 @@ define(['core/str', 'core/toast', 'core_form/modalform'], function(Str, Toast, M
                 bulksummaryerrors1: {valid: '{valid}'},
                 bulksummaryready: '{n}', schedulecopiesn: '{n}', bulkpasted: '{n}',
                 bulkcsvimported: {n: '{n}', file: '{file}'},
+                errorbaddate: '{value}', bulkcsvignored: '{cols}', bulkdateorderdetected: '{order}',
             }[key];
             return {key: key, component: COMPONENT, param: a};
         })).then(function(values) {

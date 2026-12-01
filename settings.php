@@ -25,18 +25,24 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig) {
-    $ADMIN->add('localplugins', new admin_externalpage(
+    // Listed on the Courses tab of Site administration, in its own group.
+    $ADMIN->add('courses', new admin_category(
+        'local_schedulecoursecopy',
+        get_string('pluginname', 'local_schedulecoursecopy')
+    ));
+
+    $ADMIN->add('local_schedulecoursecopy', new admin_externalpage(
         'local_schedulecoursecopy_index',
-        get_string('pluginname', 'local_schedulecoursecopy'),
+        get_string('navoverview', 'local_schedulecoursecopy'),
         new moodle_url('/local/schedulecoursecopy/index.php'),
         'local/schedulecoursecopy:manage'
     ));
 
     $settings = new admin_settingpage(
         'local_schedulecoursecopy_settings',
-        get_string('settingspagename', 'local_schedulecoursecopy')
+        get_string('navsettings', 'local_schedulecoursecopy')
     );
-    $ADMIN->add('localplugins', $settings);
+    $ADMIN->add('local_schedulecoursecopy', $settings);
 
     $roles = role_fix_names(get_all_roles(), null, ROLENAME_ORIGINAL);
     $roleoptions = [];
@@ -64,6 +70,13 @@ if ($hassiteconfig) {
             'start' => get_string('visibility_start', 'local_schedulecoursecopy'),
             'manual' => get_string('visibility_manual', 'local_schedulecoursecopy'),
         ]
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_schedulecoursecopy/revealimmediately',
+        get_string('settings_revealimmediately', 'local_schedulecoursecopy'),
+        get_string('settings_revealimmediately_desc', 'local_schedulecoursecopy'),
+        1
     ));
 
     $settings->add(new admin_setting_configmultiselect(

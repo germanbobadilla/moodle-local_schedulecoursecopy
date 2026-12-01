@@ -1,3 +1,6 @@
+<!-- Auto completado en fields to copy -->
+<!-- Add prefix for example _VNY for Van Nuys -->
+
 # Schedule Course Copy
 
 **Schedule Course Copy** is a Moodle local plugin for site administrators. It
@@ -39,6 +42,11 @@ decides what happens next:
 | Reveal on start date | Revealed by the scheduled task on the course start date. |
 | Keep hidden (manual) | Stays hidden until an admin clicks **Reveal now**. |
 
+With **Reveal right after the copy** on (the default), the plugin notices that
+Moodle has finished a copy within about a minute and finishes the job
+straight away. With it off, that waits for the next run of the *Process course
+copy jobs* task (every 5 minutes by default).
+
 A copy that fails is marked **Failed**, with the reason, an attempt count and
 a timestamped log. It can be retried from the job drawer or in bulk from the
 status report. A job that has not started copying can be **cancelled**; this
@@ -56,7 +64,10 @@ hides it from every list and frees its short name.
   - a defaults row (template, copy date, start, end, visibility) that blank
     cells inherit;
   - one row per course; paste cells straight from Excel or Google Sheets
-    (DD/MM/YYYY dates are converted), or import a CSV (see `example.csv`);
+    (DD/MM/YYYY and MM/DD/YYYY dates are converted; the order is a choice
+    that the dates switch when they settle it), or import a CSV (see
+    `example.csv`; comma, semicolon or tab separated, UTF-8 or Excel's plain
+    "CSV"). A date that can't be read is flagged on its row, never defaulted;
   - live validation, repeated on the server: full name, short name, short
     name already used by a course or another job, duplicates within the
     list, template, copy date.
@@ -66,7 +77,8 @@ hides it from every list and frees its short name.
 - **Job drawer**: opens from any job on any page. It shows the failure panel
   and log, a progress stepper, the job details, and the actions available at
   its current stage.
-- **Settings**: default visibility, program director role, notify roles,
+- **Settings**: default visibility, reveal right after the copy, program
+  director role, notify roles,
   failure emails, and the three email templates, each with a *Reset to
   default* link.
 

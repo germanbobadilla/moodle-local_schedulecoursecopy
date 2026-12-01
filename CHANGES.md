@@ -2,6 +2,40 @@
 
 All notable changes to this plugin are documented here.
 
+## 0.7.0 - 2026-11-12
+
+* New setting, **Reveal right after the copy** (on by default). When Moodle
+  finishes a copy, the job is finished, and a "Reveal when copied" course
+  revealed and its live email sent, within about a minute. Before, this waited
+  for the next run of the scheduled task, up to 5 minutes. It works through a
+  `course_restored` observer that queues a `finish_copy` adhoc task.
+* The plugin now has its own **Schedule Course Copy** group on the **Courses**
+  tab of Site administration (Overview and Settings), instead of being listed
+  under Plugins > Local plugins.
+* Fixed: a job is no longer marked copied while Moodle's copy task is still
+  setting the new course's visibility and enrolments. Moodle marks the restore
+  finished before that step, so an early reveal could be undone and the course
+  left hidden.
+* CSV import and paste in the **Schedule copies** panel:
+  * A date that can't be read (`31/02/2027`, `soon`) is now an error on its row.
+    Before, it was silently replaced by the default copy date, which could
+    schedule a copy for today.
+  * Month-first dates (MM/DD/YYYY, as US Excel saves them) are supported. A new
+    "Dates like 04/12/2027 are" choice sets the order, and a file or paste whose
+    dates settle it (a day above 12) switches it automatically. Two-digit years
+    are read as 20xx.
+  * The separator (comma, semicolon or tab) is detected from the header line, so
+    a semicolon inside a course name no longer splits it.
+  * Header names are matched without case, spaces or punctuation ("Full name",
+    "Copy date", "Start"), and columns that are not recognised are listed in a
+    warning instead of dropped silently.
+  * Files saved as plain "CSV" from Excel (Windows-1252) keep their accents.
+  * Pasting cells copied with the spreadsheet's header row skips that row.
+* Fixed: the default copy date was empty on the 1st to the 9th of each month
+  (`userdate()` dropped the day's leading zero, which a date input rejects).
+* Fixed: a job with no start date created a course starting on 1 January 1970.
+  It now starts on the day it is copied.
+
 ## 0.6.0 - 2026-10-21
 
 * Rebuilt the admin UI to the design handoff:

@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_schedulecoursecopy';
-$plugin->version   = 2026102202;
+$plugin->version   = 2026111200;
 $plugin->requires  = 2023042400;
 $plugin->supported = [402, 503];
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.6.0';
+$plugin->release   = '0.7.0';

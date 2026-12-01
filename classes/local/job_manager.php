@@ -444,7 +444,8 @@ class job_manager {
             $formdata->shortname = $job->shortname;
             $formdata->category = (int) $category->moodlecategoryid;
             $formdata->visible = 0;
-            $formdata->startdate = (int) $job->startdate;
+            // A job without a start date starts on the day it is copied, not on 1 January 1970.
+            $formdata->startdate = (int) $job->startdate ?: usergetmidnight(time());
             $formdata->enddate = (int) $job->enddate;
             $formdata->idnumber = (string) $job->idnumber;
             // Enrol every user from the template into the copy, with their
@@ -508,12 +509,61 @@ class job_manager {
         }
 
         if ((int) $progress['status'] === \backup::STATUS_FINISHED_OK) {
+            if (self::copy_task_running((string) $job->restoreid)) {
+                // Moodle marks the restore finished before its copy task has set the new
+                // course's visibility and enrolments. Revealing now would be undone.
+                return;
+            }
             self::append_log((int) $job->id, 'Copy finished, course ' . $job->newcourseid . ' created hidden');
             self::transition($job->id, $job->status, self::STATUS_READY_TO_REVEAL);
             if ($job->visibility === self::VISIBILITY_COPY) {
                 self::reveal((int) $job->id);
             }
         }
+    }
+
+    /**
+     * Whether Moodle's copy task for this restore is still queued or running.
+     *
+     * @param string $restoreid The restore controller id.
+     * @return bool
+     */
+    protected static function copy_task_running(string $restoreid): bool {
+        global $DB;
+
+        $like = $DB->sql_like('customdata', ':restoreid');
+        return $DB->record_exists_select('task_adhoc', "classname = :classname AND $like", [
+            'classname' => '\\core\\task\\asynchronous_copy_task',
+            'restoreid' => '%' . $DB->sql_like_escape($restoreid) . '%',
+        ]);
+    }
+
+    /**
+     * Check one copying job straight away, outside the scheduled task, and reveal it if it
+     * is due. Used by the finish_copy adhoc task.
+     *
+     * @param int $jobid The job id.
+     * @return bool True when the job no longer needs checking, false while it is still copying.
+     */
+    public static function check_job_now(int $jobid): bool {
+        global $DB, $CFG;
+
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/helper/copy_helper.class.php');
+
+        $job = $DB->get_record('local_schedulecoursecopy_job', ['id' => $jobid]);
+        if (!$job || $job->status !== self::STATUS_COPYING) {
+            return true;
+        }
+
+        self::check_progress($job);
+
+        $status = $DB->get_field('local_schedulecoursecopy_job', 'status', ['id' => $jobid]);
+        if ($status === self::STATUS_READY_TO_REVEAL) {
+            // A "reveal on start date" job whose start date has already passed.
+            self::reveal_due_jobs();
+        }
+        return $status !== self::STATUS_COPYING;
     }
 
     /**

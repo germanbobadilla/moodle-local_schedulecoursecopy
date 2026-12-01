@@ -1121,6 +1121,17 @@
     font-size: 0.875rem;
 }
 
+.scc-dateorder {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.scc-dateorder .form-select {
+    width: auto;
+}
+
 .scc-drop-actions label {
     margin: 0;
     cursor: pointer;

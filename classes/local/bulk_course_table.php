@@ -85,7 +85,9 @@ class bulk_course_table {
     public static function initial_defaults(): \stdClass {
         return (object) [
             'templateshortname' => '',
-            'scheduledate' => userdate(time(), '%Y-%m-%d'),
+            // Keep the leading zero on the day: userdate() strips it by default, and a date input
+            // shows "2026-12-1" as empty.
+            'scheduledate' => userdate(time(), '%Y-%m-%d', 99, false),
             'startdate' => '',
             'enddate' => '',
             'visibility' => job_manager::default_visibility(),
@@ -461,6 +463,16 @@ class bulk_course_table {
             ),
             'scc-drop',
             ['data-scc-dropzone' => '1']
+        );
+        $dateorder = '';
+        foreach (['dmy' => 'bulkdateorderdmy', 'mdy' => 'bulkdateordermdy'] as $value => $key) {
+            $dateorder .= html_writer::tag('option', $str($key), ['value' => $value]);
+        }
+        $csv .= html_writer::tag(
+            'label',
+            html_writer::span($str('bulkdateorder'))
+                . html_writer::tag('select', $dateorder, ['class' => 'form-select form-select-sm', 'data-scc-dateorder' => '1']),
+            ['class' => 'scc-dateorder small']
         );
         $csv .= html_writer::tag('p', $str('bulkcsvreview'), ['class' => 'scc-muted small mb-0']);
         $out .= html_writer::div($csv, 'scc-bulk-csv', ['data-scc-pane' => 'csv', 'hidden' => 'hidden']);

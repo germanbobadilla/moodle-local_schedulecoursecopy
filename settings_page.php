@@ -45,6 +45,7 @@ $defaultpdrole = reset($defaultpdrole);
 // Name => [type, default].
 $settings = [
     'defaultvisibility' => ['visibility', job_manager::VISIBILITY_COPY],
+    'revealimmediately' => ['toggle', '1'],
     'programdirectorrole' => ['role', $defaultpdrole ? (string) $defaultpdrole->id : '0'],
     'notifyroles' => ['roles', ''],
     'failnotify' => ['toggle', '1'],
@@ -194,10 +195,18 @@ foreach (job_manager::visibility_options() as $value => $optionlabel) {
         'selected' => $value === $current['defaultvisibility'] ? 'selected' : null,
     ]);
 }
-echo $section('reveal', $row('defaultvisibility', html_writer::tag('select', $visibilityoptions, [
-    'name' => 'defaultvisibility', 'id' => 'scc-set-defaultvisibility', 'class' => 'form-select scc-setting-select',
-    'data-scc-setting' => 'defaultvisibility',
-]), $str('settings_defaultvisibility_desc')));
+echo $section('reveal',
+    $row('defaultvisibility', html_writer::tag('select', $visibilityoptions, [
+        'name' => 'defaultvisibility', 'id' => 'scc-set-defaultvisibility', 'class' => 'form-select scc-setting-select',
+        'data-scc-setting' => 'defaultvisibility',
+    ]), $str('settings_defaultvisibility_desc'))
+    . $row('revealimmediately', html_writer::tag('label', html_writer::empty_tag('input', [
+        'type' => 'checkbox', 'name' => 'revealimmediately', 'value' => 1, 'id' => 'scc-set-revealimmediately',
+        'class' => 'form-check-input', 'data-scc-setting' => 'revealimmediately',
+        'checked' => $current['revealimmediately'] ? 'checked' : null,
+    ]) . ' ' . $str('settings_revealimmediately_label'), ['class' => 'scc-rolecheck']),
+        $str('settings_revealimmediately_desc'))
+);
 
 echo $section('enrolment', $row('programdirectorrole', html_writer::tag('select', $roleoptions, [
     'name' => 'programdirectorrole', 'id' => 'scc-set-programdirectorrole', 'class' => 'form-select scc-setting-select',
