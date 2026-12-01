@@ -32,11 +32,18 @@ $functions = [
         'capabilities' => 'local/schedulecoursecopy:viewreports',
         'ajax' => true,
     ],
+    'local_schedulecoursecopy_get_categories' => [
+        'classname' => 'local_schedulecoursecopy\external\get_categories',
+        'description' => 'List the category tree (id, parent, path, depth, leaf), to filter get_jobs by any level.',
+        'type' => 'read',
+        'capabilities' => 'local/schedulecoursecopy:viewreports',
+        'ajax' => true,
+    ],
 ];
 
 $services = [
     'Schedule Course Copy reports' => [
-        'functions' => ['local_schedulecoursecopy_get_jobs'],
+        'functions' => ['local_schedulecoursecopy_get_jobs', 'local_schedulecoursecopy_get_categories'],
         'shortname' => 'local_schedulecoursecopy_reports',
         'restrictedusers' => 1,
         'enabled' => 1,

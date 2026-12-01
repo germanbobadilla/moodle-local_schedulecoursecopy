@@ -205,6 +205,13 @@ Each job returns `id`, `fullname`, `shortname`, `status`, `statuslabel`,
 `courseurl`, `scheduledate`, `startdate`, `enddate`, `visibility`,
 `attempts`, `failurereason`, `timecreated` and `timemodified`.
 
+`local_schedulecoursecopy_get_categories` (same service, no parameters)
+returns the category tree, so a report can filter `get_jobs` by any level,
+for example a campus, a program inside it, or the leaf the courses are copied
+into. Each category returns `id`, `parentid` (0 at the top), `name`,
+`idnumber`, `path`, `depth` (1 at the top), `isleaf` and `moodlecategoryid`,
+in tree order: each parent before its children, siblings by name.
+
 ### Browser endpoint (for logged-in users)
 
 `local/schedulecoursecopy/status.php` takes the same filters and returns the

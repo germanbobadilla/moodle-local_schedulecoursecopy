@@ -2,6 +2,14 @@
 
 All notable changes to this plugin are documented here.
 
+## 0.7.1 - 2026-12-01
+
+* New web service, `local_schedulecoursecopy_get_categories`, in the
+  **Schedule Course Copy reports** service: the category tree with ids,
+  parents, paths and depth, so a report can filter `get_jobs` by a campus, a
+  program or a leaf. `get_jobs` already included subcategories; there was just
+  no way to get the ids of the levels above the job's own category.
+
 ## 0.7.0 - 2026-11-12
 
 * New setting, **Reveal right after the copy** (on by default). When Moodle
