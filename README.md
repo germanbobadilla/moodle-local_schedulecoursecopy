@@ -67,7 +67,9 @@ hides it from every list and frees its short name.
     (DD/MM/YYYY and MM/DD/YYYY dates are converted; the order is a choice
     that the dates switch when they settle it), or import a CSV (see
     `example.csv`; comma, semicolon or tab separated, UTF-8 or Excel's plain
-    "CSV"). A date that can't be read is flagged on its row, never defaulted;
+    "CSV"). A date that can't be read is flagged on its row, never defaulted.
+    `tests/fixtures/schedule-copy-test.csv` is a manual test file whose
+    templates are course short names on our local 5.3 site;
   - live validation, repeated on the server: full name, short name, short
     name already used by a course or another job, duplicates within the
     list, template, copy date.

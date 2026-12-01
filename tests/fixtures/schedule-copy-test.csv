@@ -1,0 +1,7 @@
+template,fullname,shortname,copyon,startdate,enddate
+testschedule1,VN Pharmacology - Feb 2027,CSVTEST-PHARM-2702,2027-01-18,2027-02-01,2027-04-23
+Test,VN Fundamentals - Feb 2027,CSVTEST-FUND-2702,2027-01-18,2027-02-01,2027-04-23
+HistoryOfBusiness,"History of Business, Section A - Spring 2027",CSVTEST-HOB-A-2702,25/01/2027,08/02/2027,30/04/2027
+DR-History,Historia de la República Dominicana - Primavera 2027,CSVTEST-DRH-2702,25/01/2027,08/02/2027,30/04/2027
+toefl-prep-exam,TOEFL Prep - Cohort 3,CSVTEST-TOEFL-C3,2027-02-01,,
+Student Orientation,Student Orientation - Feb 2027,CSVTEST-ORIENT-2702,2027-01-11,2027-01-25,2027-02-05
